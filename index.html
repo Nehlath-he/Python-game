@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🏦 Bank Loan Escape Room – Python Training</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase v9 compat (CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --bg:        #050c18;
+      --surface:   #0a1628;
+      --surface2:  #0f2040;
+      --border:    #1a3a6a;
+      --gold:      #f5c518;
+      --gold-dim:  #a8860f;
+      --cyan:      #00d4ff;
+      --cyan-dim:  #005a6e;
+      --green:     #00ff88;
+      --green-dim: #004d2a;
+      --red:       #ff3b5c;
+      --text:      #c8d8f0;
+      --text-dim:  #6080a0;
+      --mono:      'Share Tech Mono', monospace;
+      --head:      'Orbitron', sans-serif;
+      --body:      'Rajdhani', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      font-size: 16px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── SCANLINE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 9999;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,.07) 2px,
+        rgba(0,0,0,.07) 4px
+      );
+      pointer-events: none;
+    }
+
+    /* ── SCREENS ── */
+    .screen {
+      display: none;
+      min-height: 100vh;
+      padding: 20px;
+      animation: fadeIn .4s ease;
+    }
+    .screen.active { display: flex; flex-direction: column; align-items: center; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; } }
+
+    /* ── TYPOGRAPHY ── */
+    h1 { font-family: var(--head); letter-spacing: .08em; }
+    h2 { font-family: var(--head); font-size: 1.4rem; letter-spacing: .05em; }
+    h3 { font-family: var(--body); font-weight: 700; font-size: 1.1rem; }
+
+    /* ── BUTTON ── */
+    .btn {
+      font-family: var(--head);
+      font-size: .85rem;
+      letter-spacing: .1em;
+      padding: 12px 28px;
+      border: 2px solid var(--cyan);
+      background: transparent;
+      color: var(--cyan);
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: var(--cyan);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform .2s;
+      z-index: -1;
+    }
+    .btn:hover { color: var(--bg); }
+    .btn:hover::before { transform: scaleX(1); }
+    .btn.gold { border-color: var(--gold); color: var(--gold); }
+    .btn.gold::before { background: var(--gold); }
+    .btn.green { border-color: var(--green); color: var(--green); }
+    .btn.green::before { background: var(--green); }
+    .btn.danger { border-color: var(--red); color: var(--red); }
+    .btn.danger::before { background: var(--red); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+
+    /* ── INPUT ── */
+    .input-field {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--body);
+      font-size: 1rem;
+      padding: 12px 16px;
+      width: 100%;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .input-field:focus { border-color: var(--cyan); }
+    .input-field::placeholder { color: var(--text-dim); }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 28px;
+      width: 100%;
+      position: relative;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--cyan), var(--gold));
+    }
+
+    /* ── NAV BAR ── */
+    #nav {
+      display: none;
+      width: 100%;
+      max-width: 900px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    #nav.visible { display: flex; }
+    .nav-logo { font-family: var(--head); font-size: .9rem; color: var(--gold); }
+    .nav-info { font-family: var(--mono); font-size: .8rem; color: var(--text-dim); }
+    .nav-score { color: var(--cyan); font-weight: bold; }
+
+    /* ── LOGIN SCREEN ── */
+    #login-screen {
+      justify-content: center;
+    }
+    .login-box {
+      width: 100%;
+      max-width: 440px;
+    }
+    .login-hero {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .login-hero h1 {
+      font-size: clamp(1.4rem, 5vw, 2.2rem);
+      color: var(--gold);
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+    .login-hero .subtitle {
+      color: var(--text-dim);
+      font-size: .95rem;
+    }
+    .bank-logo {
+      font-size: 3.5rem;
+      margin-bottom: 16px;
+      display: block;
+      filter: drop-shadow(0 0 12px rgba(245,197,24,.4));
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-label {
+      font-family: var(--mono);
+      font-size: .75rem;
+      color: var(--text-dim);
+      letter-spacing: .1em;
+      display: block;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .auth-tabs {
+      display: flex;
+      border: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .auth-tab {
+      flex: 1;
+      padding: 10px;
+      font-family: var(--head);
+      font-size: .8rem;
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      letter-spacing: .08em;
+      transition: all .2s;
+    }
+    .auth-tab.active {
+      background: var(--cyan-dim);
+      color: var(--cyan);
+    }
+    .msg { font-size: .9rem; text-align: center; padding: 8px; margin-top: 12px; min-height: 24px; }
+    .msg.error { color: var(--red); }
+    .msg.success { color: var(--green); }
+
+    /* ── DASHBOARD ── */
+    #dashboard-screen { max-width: 900px; width: 100%; }
+    .dash-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .dash-header h2 {
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+    .dash-header p { color: var(--text-dim); font-size: .95rem; }
+
+    .rooms-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .room-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .25s;
+      position: relative;
+      overflow: hidden;
+    }
+    .room-card:hover:not(.locked) { border-color: var(--cyan); transform: translateY(-2px); }
+    .room-card.locked { opacity: .45; cursor: not-allowed; }
+    .room-card.completed {
+      border-color: var(--green);
+      background: rgba(0,255,136,.06);
+    }
+    .room-card.current { border-color: var(--gold); animation: pulseGold 2s infinite; }
+    @keyframes pulseGold {
+      0%,100% { box-shadow: 0 0 0 0 rgba(245,197,24,.0); }
+      50%      { box-shadow: 0 0 12px 3px rgba(245,197,24,.25); }
+    }
+    .room-icon { font-size: 2.2rem; margin-bottom: 8px; display: block; }
+    .room-num {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+    .room-title {
+      font-family: var(--head);
+      font-size: .75rem;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .room-status {
+      font-family: var(--mono);
+      font-size: .7rem;
+      margin-top: 8px;
+    }
+    .room-status.done { color: var(--green); }
+    .room-status.go   { color: var(--gold); }
+    .room-status.wait { color: var(--text-dim); }
+
+    .stats-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .stat-box {
+      flex: 1 1 140px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 18px;
+      text-align: center;
+    }
+    .stat-val {
+      font-family: var(--head);
+      font-size: 1.8rem;
+      color: var(--cyan);
+      display: block;
+    }
+    .stat-lbl { font-size: .8rem; color: var(--text-dim); margin-top: 4px; }
+
+    /* ── ROOM SCREEN ── */
+    #room-screen { max-width: 800px; width: 100%; }
+    .room-header { margin-bottom: 24px; }
+    .room-header .breadcrumb {
+      font-family: var(--mono);
+      font-size: .75rem;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+    .room-header h2 { color: var(--gold); }
+
+    .scenario-box {
+      background: linear-gradient(135deg, rgba(0,212,255,.04), rgba(245,197,24,.04));
+      border: 1px solid var(--cyan-dim);
+      border-left: 3px solid var(--cyan);
+      padding: 20px;
+      margin-bottom: 20px;
+      font-size: .95rem;
+      line-height: 1.7;
+    }
+    .scenario-box strong { color: var(--cyan); }
+
+    .code-block {
+      background: #020810;
+      border: 1px solid var(--border);
+      padding: 20px;
+      margin-bottom: 20px;
+      position: relative;
+    }
+    .code-block::before {
+      content: 'PYTHON';
+      position: absolute;
+      top: -10px; left: 16px;
+      background: var(--bg);
+      color: var(--gold);
+      font-family: var(--mono);
+      font-size: .65rem;
+      padding: 0 8px;
+      letter-spacing: .12em;
+    }
+    pre {
+      font-family: var(--mono);
+      font-size: .9rem;
+      line-height: 1.7;
+      color: #c8d8f0;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    .kw  { color: #569cd6; }
+    .str { color: #ce9178; }
+    .num { color: #b5cea8; }
+    .fn  { color: #dcdcaa; }
+    .cmt { color: #6a9955; }
+    .op  { color: #d4d4d4; }
+
+    .question-text {
+      font-size: 1.05rem;
+      line-height: 1.7;
+      margin-bottom: 20px;
+      color: var(--text);
+    }
+
+    .choices { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+    .choice-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--body);
+      font-size: 1rem;
+      padding: 14px 18px;
+      text-align: left;
+      cursor: pointer;
+      transition: all .2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .choice-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .choice-btn.correct {
+      border-color: var(--green) !important;
+      background: rgba(0,255,136,.1) !important;
+      color: var(--green) !important;
+    }
+    .choice-btn.wrong {
+      border-color: var(--red) !important;
+      background: rgba(255,59,92,.1) !important;
+      color: var(--red) !important;
+    }
+    .choice-btn:disabled { cursor: default; }
+    .choice-label {
+      font-family: var(--head);
+      font-size: .8rem;
+      min-width: 24px;
+      color: var(--gold);
+    }
+
+    .feedback-box {
+      padding: 20px;
+      margin-bottom: 20px;
+      border-left: 4px solid;
+      display: none;
+    }
+    .feedback-box.show { display: block; animation: fadeIn .3s ease; }
+    .feedback-box.correct { border-color: var(--green); background: rgba(0,255,136,.06); }
+    .feedback-box.wrong   { border-color: var(--red);   background: rgba(255,59,92,.06); }
+    .feedback-title {
+      font-family: var(--head);
+      font-size: .9rem;
+      letter-spacing: .08em;
+      margin-bottom: 8px;
+    }
+    .feedback-box.correct .feedback-title { color: var(--green); }
+    .feedback-box.wrong   .feedback-title { color: var(--red); }
+    .feedback-text { font-size: .95rem; line-height: 1.6; }
+
+    .unlock-display {
+      display: none;
+      text-align: center;
+      padding: 28px;
+      background: var(--surface);
+      border: 1px solid var(--gold);
+      margin-bottom: 24px;
+      animation: fadeIn .5s ease;
+    }
+    .unlock-display.show { display: block; }
+    .unlock-label {
+      font-family: var(--mono);
+      font-size: .75rem;
+      color: var(--text-dim);
+      letter-spacing: .15em;
+      margin-bottom: 8px;
+    }
+    .unlock-code {
+      font-family: var(--head);
+      font-size: 2rem;
+      color: var(--gold);
+      letter-spacing: .2em;
+      text-shadow: 0 0 20px rgba(245,197,24,.5);
+      margin-bottom: 12px;
+    }
+
+    .attempts-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 20px;
+      font-family: var(--mono);
+      font-size: .8rem;
+      color: var(--text-dim);
+    }
+    .attempt-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      transition: background .3s;
+    }
+    .attempt-dot.used { background: var(--red); }
+
+    /* ── LEADERBOARD ── */
+    #leaderboard-screen { max-width: 700px; width: 100%; }
+    .lb-header { text-align: center; margin-bottom: 28px; }
+    .lb-header h2 { color: var(--gold); margin-bottom: 6px; }
+
+    .lb-table { width: 100%; border-collapse: collapse; }
+    .lb-table th {
+      font-family: var(--mono);
+      font-size: .75rem;
+      letter-spacing: .1em;
+      color: var(--text-dim);
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+    }
+    .lb-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(26,58,106,.4);
+      font-size: .95rem;
+    }
+    .lb-table tr:hover td { background: rgba(0,212,255,.03); }
+    .lb-rank {
+      font-family: var(--head);
+      font-size: 1rem;
+    }
+    .lb-rank.r1 { color: #FFD700; }
+    .lb-rank.r2 { color: #C0C0C0; }
+    .lb-rank.r3 { color: #CD7F32; }
+    .lb-score  { color: var(--cyan); font-family: var(--head); }
+    .lb-rooms  { color: var(--green); font-family: var(--mono); font-size: .85rem; }
+    .lb-you    { background: rgba(245,197,24,.05) !important; }
+    .lb-you td { color: var(--gold); }
+
+    /* ── CERTIFICATE ── */
+    #cert-screen { max-width: 800px; width: 100%; }
+    .cert-wrap {
+      background: var(--surface);
+      border: 2px solid var(--gold);
+      padding: 48px;
+      text-align: center;
+      position: relative;
+      margin-bottom: 24px;
+    }
+    .cert-wrap::before, .cert-wrap::after {
+      content: '';
+      position: absolute;
+      width: 40px; height: 40px;
+      border: 2px solid var(--gold-dim);
+    }
+    .cert-wrap::before { top: 8px; left: 8px; border-right: none; border-bottom: none; }
+    .cert-wrap::after  { bottom: 8px; right: 8px; border-left: none; border-top: none; }
+    .cert-seal { font-size: 4rem; margin-bottom: 16px; filter: drop-shadow(0 0 16px rgba(245,197,24,.5)); }
+    .cert-title {
+      font-family: var(--head);
+      font-size: 1.1rem;
+      letter-spacing: .2em;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+    .cert-heading {
+      font-family: var(--head);
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      color: var(--gold);
+      margin-bottom: 24px;
+      line-height: 1.2;
+    }
+    .cert-name {
+      font-family: var(--head);
+      font-size: clamp(1.6rem, 5vw, 2.4rem);
+      color: var(--cyan);
+      margin-bottom: 8px;
+      letter-spacing: .05em;
+    }
+    .cert-desc { color: var(--text-dim); margin-bottom: 24px; line-height: 1.7; font-size: .95rem; }
+    .cert-details {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+    .cert-detail-item { text-align: center; }
+    .cert-detail-val { font-family: var(--head); font-size: 1.4rem; color: var(--green); }
+    .cert-detail-lbl { font-size: .8rem; color: var(--text-dim); margin-top: 4px; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(5,12,24,.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; animation: fadeIn .3s; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--gold);
+      padding: 32px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+    }
+    .modal h3 { font-family: var(--head); font-size: 1.2rem; color: var(--gold); margin-bottom: 16px; }
+    .modal p  { color: var(--text-dim); margin-bottom: 24px; line-height: 1.6; }
+    .modal-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    /* ── TIMER ── */
+    .timer-display {
+      font-family: var(--head);
+      font-size: 1.1rem;
+      color: var(--cyan);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+    }
+    .timer-display.warning { color: var(--red); animation: blinkRed 1s infinite; }
+    @keyframes blinkRed { 0%,100% { opacity: 1; } 50% { opacity: .5; } }
+
+    /* ── LOADING ── */
+    .loading {
+      font-family: var(--mono);
+      font-size: .85rem;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 32px;
+    }
+    .loading::after {
+      content: '...';
+      animation: dots 1.5s infinite;
+    }
+    @keyframes dots {
+      0%   { content: '.'; }
+      33%  { content: '..'; }
+      66%  { content: '...'; }
+    }
+
+    /* ── SETUP SCREEN ── */
+    #setup-screen { max-width: 640px; width: 100%; justify-content: center; }
+    .setup-card { width: 100%; }
+    .firebase-config textarea {
+      width: 100%;
+      min-height: 180px;
+      background: #020810;
+      border: 1px solid var(--border);
+      color: #a0c0e0;
+      font-family: var(--mono);
+      font-size: .8rem;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+    }
+    .firebase-config textarea:focus { border-color: var(--cyan); }
+    .config-note {
+      font-family: var(--mono);
+      font-size: .75rem;
+      color: var(--text-dim);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+    .step-list {
+      counter-reset: step;
+      padding: 0;
+      list-style: none;
+      margin-bottom: 20px;
+    }
+    .step-list li {
+      counter-increment: step;
+      padding: 8px 0 8px 36px;
+      position: relative;
+      font-size: .9rem;
+      color: var(--text-dim);
+      border-bottom: 1px solid rgba(26,58,106,.3);
+    }
+    .step-list li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      width: 24px; height: 24px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      font-family: var(--head);
+      font-size: .7rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      top: 8px;
+    }
+    .step-list a { color: var(--cyan); }
+
+    /* ── PROGRESS BAR ── */
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      background: var(--surface2);
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--gold));
+      transition: width .6s ease;
+    }
+
+    /* ── CONFETTI ── */
+    .confetti-piece {
+      position: fixed;
+      width: 8px; height: 8px;
+      pointer-events: none;
+      z-index: 200;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 600px) {
+      .screen { padding: 12px; }
+      .card { padding: 18px; }
+      .cert-wrap { padding: 24px; }
+      .rooms-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SETUP SCREEN (shown if no Firebase config) ═══ -->
+<div id="setup-screen" class="screen active">
+  <div class="card setup-card">
+    <div style="text-align:center;margin-bottom:24px;">
+      <span style="font-size:2.5rem">🏦</span>
+      <h2 style="color:var(--gold);margin-top:8px;">Firebase Setup Required</h2>
+      <p style="color:var(--text-dim);margin-top:6px;font-size:.9rem;">
+        Connect your Firebase project to enable student login, scores, and leaderboard.
+      </p>
+    </div>
+
+    <ol class="step-list">
+      <li>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → Create a project</li>
+      <li>Enable <strong style="color:var(--text)">Authentication</strong> → Sign-in method → Email/Password</li>
+      <li>Enable <strong style="color:var(--text)">Firestore Database</strong> (Start in test mode)</li>
+      <li>Project Settings → Your apps → Add web app → Copy the config below</li>
+    </ol>
+
+    <div class="firebase-config">
+      <label class="form-label">Paste your Firebase config JSON</label>
+      <textarea id="firebase-config-input" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "your-app.firebaseapp.com",
+  "projectId": "your-app",
+  "storageBucket": "your-app.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abc123"
+}'></textarea>
+      <p class="config-note">
+        ⚠ For GitHub Pages: save this config in a <code>firebase-config.js</code> file in your repo
+        (see README for details). For local testing, paste it here.
+      </p>
+    </div>
+
+    <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;">
+      <button class="btn gold" onclick="initFromPaste()">▶ INITIALIZE APP</button>
+      <button class="btn" onclick="useDemoMode()">🎮 DEMO MODE (no Firebase)</button>
+    </div>
+    <div id="setup-msg" class="msg"></div>
+  </div>
+</div>
+
+<!-- ═══ LOGIN SCREEN ═══ -->
+<div id="login-screen" class="screen">
+  <div class="login-box">
+    <div class="login-hero">
+      <span class="bank-logo">🏦</span>
+      <h1>BANK LOAN<br>ESCAPE ROOM</h1>
+      <p class="subtitle">Python Training — Solve to Unlock the Vault</p>
+    </div>
+
+    <div class="card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">LOGIN</button>
+        <button class="auth-tab" id="tab-signup" onclick="switchTab('signup')">SIGN UP</button>
+      </div>
+
+      <div id="login-form">
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="input-field" type="email" id="login-email" placeholder="student@bank.edu"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="input-field" type="password" id="login-password" placeholder="••••••••"
+                 onkeydown="if(event.key==='Enter') doLogin()"/>
+        </div>
+        <button class="btn gold" style="width:100%" onclick="doLogin()">ENTER THE VAULT</button>
+      </div>
+
+      <div id="signup-form" style="display:none">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="input-field" type="text" id="signup-name" placeholder="Alex Johnson"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="input-field" type="email" id="signup-email" placeholder="student@bank.edu"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password (min 6 chars)</label>
+          <input class="input-field" type="password" id="signup-password" placeholder="••••••••"
+                 onkeydown="if(event.key==='Enter') doSignup()"/>
+        </div>
+        <button class="btn gold" style="width:100%" onclick="doSignup()">CREATE ACCOUNT</button>
+      </div>
+
+      <div id="auth-msg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ DASHBOARD SCREEN ═══ -->
+<div id="dashboard-screen" class="screen">
+  <div id="nav" class="visible" style="max-width:900px;">
+    <span class="nav-logo">🏦 ESCAPE ROOM</span>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+      <span class="nav-info">Score: <span class="nav-score" id="nav-score">0</span></span>
+      <span class="nav-info" id="nav-user" style="color:var(--text-dim)"></span>
+      <button class="btn" onclick="goLeaderboard()" style="padding:8px 16px;font-size:.75rem;">📊 RANKS</button>
+      <button class="btn danger" onclick="doLogout()" style="padding:8px 16px;font-size:.75rem;">EXIT</button>
+    </div>
+  </div>
+
+  <div style="width:100%;max-width:900px;">
+    <div class="dash-header">
+      <h2>MISSION CONTROL</h2>
+      <p id="dash-greeting">Welcome back, Agent.</p>
+    </div>
+
+    <div class="progress-track">
+      <div class="progress-fill" id="overall-progress" style="width:0%"></div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <span class="stat-val" id="stat-rooms">0/5</span>
+        <div class="stat-lbl">Rooms Cleared</div>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val" id="stat-score">0</span>
+        <div class="stat-lbl">Total Score</div>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val" id="stat-time">0m</span>
+        <div class="stat-lbl">Time Spent</div>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val" id="stat-rank">—</span>
+        <div class="stat-lbl">Leaderboard Rank</div>
+      </div>
+    </div>
+
+    <div class="rooms-grid" id="rooms-grid"></div>
+
+    <div style="text-align:center;margin-top:8px;">
+      <button class="btn gold" onclick="goLeaderboard()" style="margin:8px;">📊 VIEW LEADERBOARD</button>
+      <button class="btn green" id="cert-btn" onclick="goCertificate()" style="margin:8px;display:none;">🏆 CLAIM CERTIFICATE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ROOM SCREEN ═══ -->
+<div id="room-screen" class="screen">
+  <div id="nav-room" style="width:100%;max-width:800px;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);margin-bottom:20px;">
+    <button class="btn" onclick="goDashboard()" style="padding:8px 16px;font-size:.75rem;">← DASHBOARD</button>
+    <div style="display:flex;gap:16px;align-items:center;">
+      <span class="timer-display" id="room-timer">00:00</span>
+      <span style="font-family:var(--mono);font-size:.8rem;color:var(--text-dim)">Score: <span id="room-score" style="color:var(--cyan)">0</span></span>
+    </div>
+  </div>
+
+  <div style="width:100%;max-width:800px;" id="room-content">
+    <!-- dynamically filled -->
+  </div>
+</div>
+
+<!-- ═══ LEADERBOARD SCREEN ═══ -->
+<div id="leaderboard-screen" class="screen">
+  <div style="width:100%;max-width:700px;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);margin-bottom:20px;">
+    <button class="btn" onclick="goDashboard()" style="padding:8px 16px;font-size:.75rem;">← BACK</button>
+    <span class="nav-logo">📊 LEADERBOARD</span>
+  </div>
+
+  <div style="width:100%;max-width:700px;">
+    <div class="lb-header">
+      <h2>TOP VAULT BREAKERS</h2>
+      <p style="color:var(--text-dim);font-size:.9rem;">Live rankings — refreshed on load</p>
+    </div>
+    <div class="card">
+      <div id="lb-content"><div class="loading">Loading rankings</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CERTIFICATE SCREEN ═══ -->
+<div id="cert-screen" class="screen">
+  <div style="width:100%;max-width:800px;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);margin-bottom:20px;">
+    <button class="btn" onclick="goDashboard()" style="padding:8px 16px;font-size:.75rem;">← BACK</button>
+    <span class="nav-logo">🏆 CERTIFICATE</span>
+  </div>
+
+  <div style="width:100%;max-width:800px;">
+    <div class="cert-wrap" id="cert-content">
+      <div class="cert-seal">🏆</div>
+      <div class="cert-title">CERTIFICATE OF COMPLETION</div>
+      <div class="cert-heading">Python for Banking<br>Escape Room Challenge</div>
+      <div style="font-family:var(--mono);font-size:.8rem;color:var(--text-dim);margin-bottom:8px;">THIS CERTIFIES THAT</div>
+      <div class="cert-name" id="cert-name">—</div>
+      <div class="cert-desc">
+        has successfully completed all 5 rooms of the<br>
+        <strong style="color:var(--text)">Bank Loan Processing Escape Room</strong>,<br>
+        demonstrating mastery of Python control flow concepts<br>
+        including <em>if/elif/else</em>, <em>nested conditionals</em>, <em>for loops</em>, and <em>while loops</em>.
+      </div>
+      <div class="cert-details">
+        <div class="cert-detail-item">
+          <div class="cert-detail-val" id="cert-score">—</div>
+          <div class="cert-detail-lbl">Final Score</div>
+        </div>
+        <div class="cert-detail-item">
+          <div class="cert-detail-val" id="cert-time">—</div>
+          <div class="cert-detail-lbl">Time Taken</div>
+        </div>
+        <div class="cert-detail-item">
+          <div class="cert-detail-val" id="cert-date">—</div>
+          <div class="cert-detail-lbl">Completed On</div>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:center;">
+      <button class="btn gold" onclick="printCert()">🖨 PRINT / SAVE PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CONFIRM MODAL ═══ -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal">
+    <h3 id="modal-title">Confirm Action</h3>
+    <p id="modal-msg">Are you sure?</p>
+    <div class="modal-btns">
+      <button class="btn gold" id="modal-yes">YES</button>
+      <button class="btn" onclick="closeModal()">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   GAME DATA
+════════════════════════════════════════════════════════ */
+const ROOMS = [
+  {
+    id: 1,
+    icon: '🚪',
+    title: 'Eligibility Check',
+    concept: 'Basic if Statement',
+    unlock: 'DOOR-101',
+    points: 20,
+    scenario: `A young applicant walks into <strong>City Bank</strong> to apply for their first loan.
+               The system must verify whether they meet the <strong>minimum age requirement of 21</strong>.
+               You are the loan officer. Study the eligibility code below.`,
+    code: `<span class="kw">age</span> = <span class="num">20</span>\n\n<span class="kw">if</span> <span class="kw">age</span> >= <span class="num">21</span>:\n    <span class="fn">print</span>(<span class="str">"Eligible"</span>)\n\n<span class="cmt"># What does this program output?</span>`,
+    question: 'The applicant is 20 years old. What does this program print to the screen?',
+    choices: ['Eligible', 'Not Eligible', 'Nothing — no output', 'Error: age not defined'],
+    correct: 2,
+    explanation: `The <code>if</code> condition <code>age >= 21</code> evaluates to <strong>False</strong> because 20 is not ≥ 21.
+                  Since there is no <code>else</code> branch, the program produces <strong>no output</strong>.
+                  The applicant is silently rejected — always add an else clause in production systems!`
+  },
+  {
+    id: 2,
+    icon: '💳',
+    title: 'Credit Score Classification',
+    concept: 'if / elif / else',
+    unlock: 'VAULT-202',
+    points: 20,
+    scenario: `A returning customer, <strong>Ms. Rivera</strong>, has a credit score of <strong>750</strong>.
+               The bank must classify her into a loan tier — Premium, Standard, or High Risk —
+               to determine interest rates and loan limits.`,
+    code: `<span class="kw">score</span> = <span class="num">750</span>\n\n<span class="kw">if</span> <span class="kw">score</span> >= <span class="num">800</span>:\n    <span class="fn">print</span>(<span class="str">"Premium"</span>)\n<span class="kw">elif</span> <span class="kw">score</span> >= <span class="num">700</span>:\n    <span class="fn">print</span>(<span class="str">"Standard"</span>)\n<span class="kw">else</span>:\n    <span class="fn">print</span>(<span class="str">"High Risk"</span>)`,
+    question: 'With a credit score of 750, which tier is Ms. Rivera classified into?',
+    choices: ['Premium', 'Standard', 'High Risk', 'No output — no match found'],
+    correct: 1,
+    explanation: `750 is <strong>not ≥ 800</strong>, so the first <code>if</code> is False.
+                  Then Python checks <code>elif score >= 700</code>: 750 ≥ 700 is <strong>True</strong>, so <code>"Standard"</code> is printed.
+                  The <code>else</code> block is skipped entirely. Ms. Rivera qualifies for a Standard Loan.`
+  },
+  {
+    id: 3,
+    icon: '🔒',
+    title: 'Nested Verification',
+    concept: 'Nested if Statements',
+    unlock: 'SAFE-303',
+    points: 20,
+    scenario: `<strong>Mr. Patel</strong> passes the age and credit score checks.
+               Now the system must perform a <strong>deeper nested verification</strong>:
+               Premium and Standard customers also need income verification before final approval.`,
+    code: `<span class="kw">age</span> = <span class="num">30</span>\n<span class="kw">score</span> = <span class="num">720</span>\n<span class="kw">income_verified</span> = <span class="kw">True</span>\n\n<span class="kw">if</span> <span class="kw">age</span> >= <span class="num">21</span>:\n    <span class="kw">if</span> <span class="kw">score</span> >= <span class="num">700</span>:\n        <span class="kw">if</span> <span class="kw">income_verified</span>:\n            <span class="fn">print</span>(<span class="str">"APPROVED"</span>)\n        <span class="kw">else</span>:\n            <span class="fn">print</span>(<span class="str">"PENDING: Income"</span>)\n    <span class="kw">else</span>:\n        <span class="fn">print</span>(<span class="str">"REJECTED: Low Score"</span>)\n<span class="kw">else</span>:\n    <span class="fn">print</span>(<span class="str">"REJECTED: Age"</span>)`,
+    question: 'With age=30, score=720, income_verified=True, what does the program output?',
+    choices: ['PENDING: Income', 'REJECTED: Low Score', 'REJECTED: Age', 'APPROVED'],
+    correct: 3,
+    explanation: `Each nested <code>if</code> is evaluated <strong>in order</strong>:
+                  1. <code>age >= 21</code>: 30 ≥ 21 → <strong>True</strong> → enter block
+                  2. <code>score >= 700</code>: 720 ≥ 700 → <strong>True</strong> → enter block
+                  3. <code>income_verified</code>: True → <strong>True</strong> → print <code>"APPROVED"</code>
+                  All three conditions pass. Mr. Patel's loan is approved!`
+  },
+  {
+    id: 4,
+    icon: '📋',
+    title: 'Batch Processing',
+    concept: 'for Loop',
+    unlock: 'QUEUE-404',
+    points: 20,
+    scenario: `At end of day, the bank must process <strong>all pending loan applications</strong> in the queue.
+               The system loops through each applicant and checks eligibility automatically.
+               How many applicants pass the age check?`,
+    code: `<span class="kw">applicants</span> = [\n    {<span class="str">"name"</span>: <span class="str">"Alice"</span>, <span class="str">"age"</span>: <span class="num">25</span>},\n    {<span class="str">"name"</span>: <span class="str">"Bob"</span>,   <span class="str">"age"</span>: <span class="num">19</span>},\n    {<span class="str">"name"</span>: <span class="str">"Carol"</span>, <span class="str">"age"</span>: <span class="num">32</span>},\n]\n\n<span class="kw">count</span> = <span class="num">0</span>\n<span class="kw">for</span> <span class="kw">person</span> <span class="kw">in</span> <span class="kw">applicants</span>:\n    <span class="kw">if</span> <span class="kw">person</span>[<span class="str">"age"</span>] >= <span class="num">21</span>:\n        <span class="kw">count</span> += <span class="num">1</span>\n\n<span class="fn">print</span>(<span class="kw">count</span>)`,
+    question: 'After processing all applicants in the batch, what number is printed?',
+    choices: ['1', '2', '3', '0'],
+    correct: 1,
+    explanation: `The <code>for</code> loop iterates over all 3 applicants:
+                  • Alice (25): 25 ≥ 21 → <strong>True</strong>, count = 1
+                  • Bob (19): 19 ≥ 21 → <strong>False</strong>, count stays 1
+                  • Carol (32): 32 ≥ 21 → <strong>True</strong>, count = 2
+                  Result: <code>2</code> eligible applicants out of 3.`
+  },
+  {
+    id: 5,
+    icon: '✅',
+    title: 'Document Follow-up',
+    concept: 'while Loop',
+    unlock: 'LOAN-APPROVED',
+    points: 20,
+    scenario: `<strong>Mr. Chen's</strong> loan is <em>almost</em> approved, but the system keeps requesting missing documents.
+               The process must loop until all 3 required documents are submitted.
+               How many times does the system request a document?`,
+    code: `<span class="kw">docs_needed</span> = <span class="num">3</span>\n<span class="kw">docs_received</span> = <span class="num">0</span>\n<span class="kw">requests_sent</span> = <span class="num">0</span>\n\n<span class="kw">while</span> <span class="kw">docs_received</span> < <span class="kw">docs_needed</span>:\n    <span class="fn">print</span>(<span class="str">"Requesting document..."</span>)\n    <span class="kw">docs_received</span> += <span class="num">1</span>\n    <span class="kw">requests_sent</span> += <span class="num">1</span>\n\n<span class="fn">print</span>(<span class="str">"All docs received:"</span>, <span class="kw">requests_sent</span>)`,
+    question: 'How many times does "Requesting document..." appear before the final print?',
+    choices: ['1 time', '2 times', '3 times', '4 times'],
+    correct: 2,
+    explanation: `The <code>while</code> loop runs as long as <code>docs_received < 3</code>:
+                  • Iteration 1: docs_received = 0 < 3 → print, docs_received → 1
+                  • Iteration 2: docs_received = 1 < 3 → print, docs_received → 2
+                  • Iteration 3: docs_received = 2 < 3 → print, docs_received → 3
+                  • Check: 3 < 3 → <strong>False</strong> → loop exits
+                  "Requesting document..." prints exactly <strong>3 times</strong>, then the final message prints.`
+  }
+];
+
+/* ════════════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════════════ */
+let db = null, auth = null, demoMode = false;
+let currentUser = null;
+let playerData = { name: 'Player', score: 0, roomsCompleted: [], startTime: null, totalTime: 0 };
+let roomTimer = null, roomStartTime = null;
+let currentRoom = null;
+let attempts = 0;
+
+/* ════════════════════════════════════════════════════════
+   FIREBASE INIT
+════════════════════════════════════════════════════════ */
+async function initFirebase(config) {
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(config);
+    auth = firebase.auth();
+    db   = firebase.firestore();
+    return true;
+  } catch(e) {
+    return false;
+  }
+}
+
+function initFromPaste() {
+  const raw = document.getElementById('firebase-config-input').value.trim();
+  try {
+    const cfg = JSON.parse(raw);
+    initFirebase(cfg).then(ok => {
+      if (ok) {
+        showMsg('setup-msg', '✓ Firebase connected!', 'success');
+        setTimeout(() => showScreen('login-screen'), 900);
+        auth.onAuthStateChanged(onAuthChange);
+      } else {
+        showMsg('setup-msg', '✗ Invalid config. Check keys.', 'error');
+      }
+    });
+  } catch {
+    showMsg('setup-msg', '✗ Invalid JSON. Paste the full config object.', 'error');
+  }
+}
+
+function useDemoMode() {
+  demoMode = true;
+  playerData = { name: 'Demo Student', score: 0, roomsCompleted: [], startTime: Date.now(), totalTime: 0 };
+  currentUser = { email: 'demo@bank.edu', uid: 'demo' };
+  showScreen('dashboard-screen');
+  updateDashboard();
+}
+
+/* ════════════════════════════════════════════════════════
+   AUTH
+════════════════════════════════════════════════════════ */
+function onAuthChange(user) {
+  if (user) {
+    currentUser = user;
+    loadPlayerData(user.uid).then(() => {
+      showScreen('dashboard-screen');
+      updateDashboard();
+    });
+  }
+}
+
+async function doSignup() {
+  const name  = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const pass  = document.getElementById('signup-password').value;
+  if (!name || !email || !pass) { showMsg('auth-msg','Fill all fields.','error'); return; }
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await savePlayerData(cred.user.uid, { name, email, score: 0, roomsCompleted: [], startTime: Date.now(), totalTime: 0 });
+    playerData = { name, email, score: 0, roomsCompleted: [], startTime: Date.now(), totalTime: 0 };
+  } catch(e) {
+    showMsg('auth-msg', e.message, 'error');
+  }
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-password').value;
+  if (!email || !pass) { showMsg('auth-msg','Enter email and password.','error'); return; }
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+  } catch(e) {
+    showMsg('auth-msg', e.message, 'error');
+  }
+}
+
+async function doLogout() {
+  if (demoMode) { showScreen('setup-screen'); demoMode = false; currentUser = null; return; }
+  if (auth) await auth.signOut();
+  showScreen('login-screen');
+}
+
+function switchTab(t) {
+  document.getElementById('login-form').style.display  = t === 'login'  ? '' : 'none';
+  document.getElementById('signup-form').style.display = t === 'signup' ? '' : 'none';
+  document.getElementById('tab-login').classList.toggle('active', t === 'login');
+  document.getElementById('tab-signup').classList.toggle('active', t === 'signup');
+  document.getElementById('auth-msg').textContent = '';
+}
+
+/* ════════════════════════════════════════════════════════
+   FIRESTORE HELPERS
+════════════════════════════════════════════════════════ */
+async function savePlayerData(uid, data) {
+  if (demoMode) { playerData = { ...playerData, ...data }; return; }
+  await db.collection('players').doc(uid).set(data, { merge: true });
+}
+
+async function loadPlayerData(uid) {
+  if (demoMode) return;
+  const doc = await db.collection('players').doc(uid).get();
+  if (doc.exists) {
+    playerData = doc.data();
+    if (!playerData.roomsCompleted) playerData.roomsCompleted = [];
+    if (!playerData.startTime) { playerData.startTime = Date.now(); await savePlayerData(uid, { startTime: playerData.startTime }); }
+  } else {
+    const name = currentUser.email.split('@')[0];
+    playerData = { name, email: currentUser.email, score: 0, roomsCompleted: [], startTime: Date.now(), totalTime: 0 };
+    await savePlayerData(uid, playerData);
+  }
+}
+
+async function fetchLeaderboard() {
+  if (demoMode) {
+    return [{ name: 'Demo Student', score: playerData.score, roomsCompleted: playerData.roomsCompleted, uid: 'demo' }];
+  }
+  try {
+    const snap = await db.collection('players').orderBy('score','desc').limit(20).get();
+    return snap.docs.map(d => ({ ...d.data(), uid: d.id }));
+  } catch { return []; }
+}
+
+/* ════════════════════════════════════════════════════════
+   DASHBOARD
+════════════════════════════════════════════════════════ */
+function updateDashboard() {
+  const completed = playerData.roomsCompleted || [];
+  const score     = playerData.score || 0;
+  const minutes   = Math.round((playerData.totalTime || 0) / 60000);
+
+  document.getElementById('nav-score').textContent = score;
+  document.getElementById('nav-user').textContent  = playerData.name || '';
+  document.getElementById('dash-greeting').textContent = `Welcome back, ${playerData.name}. ${completed.length} of 5 rooms cleared.`;
+  document.getElementById('stat-rooms').textContent = `${completed.length}/5`;
+  document.getElementById('stat-score').textContent = score;
+  document.getElementById('stat-time').textContent  = `${minutes}m`;
+  document.getElementById('overall-progress').style.width = `${(completed.length/5)*100}%`;
+
+  // rank
+  if (!demoMode && db) {
+    fetchLeaderboard().then(lb => {
+      const idx = lb.findIndex(p => p.uid === currentUser.uid);
+      document.getElementById('stat-rank').textContent = idx >= 0 ? `#${idx+1}` : '—';
+    });
+  }
+
+  // cert button
+  if (completed.length === 5) {
+    document.getElementById('cert-btn').style.display = '';
+  }
+
+  // rooms grid
+  const grid = document.getElementById('rooms-grid');
+  grid.innerHTML = '';
+  ROOMS.forEach(r => {
+    const done    = completed.includes(r.id);
+    const current = r.id === completed.length + 1;
+    const locked  = !done && !current;
+    const div = document.createElement('div');
+    div.className = `room-card ${done ? 'completed' : current ? 'current' : 'locked'}`;
+    div.innerHTML = `
+      <span class="room-icon">${r.icon}</span>
+      <div class="room-num">ROOM ${r.id}</div>
+      <div class="room-title">${r.title}</div>
+      <div class="room-status ${done?'done':current?'go':'wait'}">
+        ${done ? '✓ CLEARED' : current ? '▶ ENTER' : '🔒 LOCKED'}
+      </div>
+    `;
+    if (!locked) div.addEventListener('click', () => enterRoom(r.id));
+    grid.appendChild(div);
+  });
+}
+
+/* ════════════════════════════════════════════════════════
+   ROOM LOGIC
+════════════════════════════════════════════════════════ */
+function enterRoom(id) {
+  currentRoom = ROOMS.find(r => r.id === id);
+  attempts = 0;
+  roomStartTime = Date.now();
+  showScreen('room-screen');
+  startRoomTimer();
+  renderRoom();
+}
+
+function renderRoom() {
+  const r = currentRoom;
+  const completed = playerData.roomsCompleted || [];
+  const alreadyDone = completed.includes(r.id);
+
+  const attemptsHtml = `
+    <div class="attempts-bar">
+      LIVES:
+      ${[1,2,3].map(i => `<div class="attempt-dot ${attempts>=i?'used':''}"></div>`).join('')}
+      <span style="margin-left:8px;">${3 - attempts} remaining</span>
+    </div>
+  `;
+
+  document.getElementById('room-content').innerHTML = `
+    <div class="room-header">
+      <div class="breadcrumb">ROOM ${r.id} / 5 &nbsp;›&nbsp; ${r.concept.toUpperCase()}</div>
+      <h2>${r.icon} ${r.title}</h2>
+    </div>
+
+    <div class="scenario-box">${r.scenario}</div>
+
+    <div class="code-block"><pre>${r.code}</pre></div>
+
+    <p class="question-text"><strong style="color:var(--cyan);">❓ Question:</strong> ${r.question}</p>
+
+    ${attemptsHtml}
+
+    <div class="choices" id="choices">
+      ${r.choices.map((c,i) => `
+        <button class="choice-btn ${alreadyDone && i===r.correct ? 'correct' : ''}"
+                id="choice-${i}" onclick="selectAnswer(${i})" ${alreadyDone?'disabled':''}>
+          <span class="choice-label">${String.fromCharCode(65+i)}</span> ${c}
+        </button>`).join('')}
+    </div>
+
+    <div class="feedback-box ${alreadyDone?'correct show':''}" id="feedback">
+      <div class="feedback-title">${alreadyDone ? '✓ ALREADY CLEARED' : ''}</div>
+      <div class="feedback-text"></div>
+    </div>
+
+    <div class="unlock-display ${alreadyDone?'show':''}" id="unlock-box">
+      <div class="unlock-label">ACCESS CODE UNLOCKED</div>
+      <div class="unlock-code">${r.unlock}</div>
+      <p style="color:var(--text-dim);font-size:.85rem;margin-bottom:16px;">
+        This code unlocks the next room in the sequence.
+      </p>
+      ${alreadyDone ? `<button class="btn" onclick="goDashboard()">← DASHBOARD</button>` : ''}
+    </div>
+  `;
+}
+
+function selectAnswer(idx) {
+  const r = currentRoom;
+  const btns = document.querySelectorAll('.choice-btn');
+  btns.forEach(b => b.disabled = true);
+
+  const correct = idx === r.correct;
+  btns[idx].classList.add(correct ? 'correct' : 'wrong');
+  if (!correct) btns[r.correct].classList.add('correct');
+
+  const fb = document.getElementById('feedback');
+  fb.className = `feedback-box ${correct?'correct':'wrong'} show`;
+  fb.querySelector('.feedback-title').textContent = correct ? '✓ CORRECT — DOOR UNLOCKED!' : '✗ INCORRECT — Try again next time';
+  fb.querySelector('.feedback-text').innerHTML = r.explanation;
+
+  if (correct) {
+    stopRoomTimer();
+    const elapsed = Date.now() - roomStartTime;
+    awardPoints(r, elapsed);
+    document.getElementById('unlock-box').classList.add('show');
+    spawnConfetti();
+
+    setTimeout(() => {
+      document.getElementById('unlock-box').insertAdjacentHTML('beforeend',
+        `<button class="btn gold" onclick="goDashboard()" style="margin-top:12px;">
+          ${r.id < 5 ? '→ NEXT ROOM' : '🏆 COMPLETE!'}</button>`);
+    }, 800);
+  } else {
+    attempts++;
+    if (attempts < 3) {
+      setTimeout(() => {
+        btns.forEach((b,i) => {
+          b.classList.remove('wrong','correct');
+          b.disabled = false;
+        });
+        fb.className = 'feedback-box';
+        updateAttemptsDisplay();
+      }, 2500);
+    }
+  }
+  document.getElementById('room-score').textContent = playerData.score || 0;
+}
+
+function updateAttemptsDisplay() {
+  const dots = document.querySelectorAll('.attempt-dot');
+  dots.forEach((d,i) => d.classList.toggle('used', i < attempts));
+  document.querySelector('.attempts-bar span').textContent = `${3-attempts} remaining`;
+}
+
+async function awardPoints(room, elapsed) {
+  const completed = playerData.roomsCompleted || [];
+  if (completed.includes(room.id)) return;
+
+  // Bonus for speed (< 60s = full bonus, < 120s = half bonus)
+  const speedBonus = elapsed < 60000 ? 10 : elapsed < 120000 ? 5 : 0;
+  const attemptsBonus = attempts === 0 ? 5 : 0;
+  const points = room.points + speedBonus + attemptsBonus;
+
+  playerData.score = (playerData.score || 0) + points;
+  playerData.roomsCompleted = [...completed, room.id];
+  playerData.totalTime = (playerData.totalTime || 0) + elapsed;
+
+  if (currentUser && !demoMode) {
+    await savePlayerData(currentUser.uid, {
+      score: playerData.score,
+      roomsCompleted: playerData.roomsCompleted,
+      totalTime: playerData.totalTime,
+      name: playerData.name,
+      email: playerData.email,
+      lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   TIMER
+════════════════════════════════════════════════════════ */
+function startRoomTimer() {
+  stopRoomTimer();
+  roomTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - roomStartTime) / 1000);
+    const m = String(Math.floor(s/60)).padStart(2,'0');
+    const sec = String(s % 60).padStart(2,'0');
+    const el = document.getElementById('room-timer');
+    if (el) {
+      el.textContent = `${m}:${sec}`;
+      el.classList.toggle('warning', s > 180);
+    }
+  }, 1000);
+}
+function stopRoomTimer() { if (roomTimer) clearInterval(roomTimer); }
+
+/* ════════════════════════════════════════════════════════
+   LEADERBOARD
+════════════════════════════════════════════════════════ */
+async function goLeaderboard() {
+  showScreen('leaderboard-screen');
+  const lb = await fetchLeaderboard();
+  const el = document.getElementById('lb-content');
+
+  if (!lb.length) { el.innerHTML = '<div class="loading">No data yet — be the first!</div>'; return; }
+
+  const rows = lb.map((p,i) => {
+    const isYou = currentUser && p.uid === currentUser.uid;
+    const rank = i+1;
+    const rankClass = rank<=3 ? `r${rank}` : '';
+    const rooms = (p.roomsCompleted||[]).length;
+    const mins  = Math.round((p.totalTime||0)/60000);
+    return `<tr class="${isYou?'lb-you':''}">
+      <td><span class="lb-rank ${rankClass}">${rank<=3?['🥇','🥈','🥉'][rank-1]:rank}</span></td>
+      <td>${p.name||p.email||'—'}${isYou?' <span style="color:var(--gold);font-size:.75rem;">(You)</span>':''}</td>
+      <td class="lb-score">${p.score||0}</td>
+      <td class="lb-rooms">${rooms}/5</td>
+      <td style="font-family:var(--mono);font-size:.8rem;color:var(--text-dim)">${mins}m</td>
+    </tr>`;
+  }).join('');
+
+  el.innerHTML = `
+    <table class="lb-table">
+      <thead><tr>
+        <th>Rank</th><th>Name</th><th>Score</th><th>Rooms</th><th>Time</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+/* ════════════════════════════════════════════════════════
+   CERTIFICATE
+════════════════════════════════════════════════════════ */
+function goCertificate() {
+  showScreen('cert-screen');
+  const mins = Math.round((playerData.totalTime||0) / 60000);
+  document.getElementById('cert-name').textContent  = playerData.name || 'Student';
+  document.getElementById('cert-score').textContent = playerData.score || 0;
+  document.getElementById('cert-time').textContent  = `${mins} min`;
+  document.getElementById('cert-date').textContent  = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  spawnConfetti(60);
+}
+
+function printCert() { window.print(); }
+
+/* ════════════════════════════════════════════════════════
+   NAVIGATION
+════════════════════════════════════════════════════════ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function goDashboard() {
+  stopRoomTimer();
+  showScreen('dashboard-screen');
+  updateDashboard();
+}
+
+/* ════════════════════════════════════════════════════════
+   CONFETTI
+════════════════════════════════════════════════════════ */
+function spawnConfetti(n = 30) {
+  const colors = ['#f5c518','#00d4ff','#00ff88','#ff3b5c','#ffffff'];
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div');
+    d.className = 'confetti-piece';
+    d.style.cssText = `
+      left: ${Math.random()*100}vw;
+      background: ${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration: ${1.5 + Math.random()*2}s;
+      animation-delay: ${Math.random()*.5}s;
+      width: ${6 + Math.random()*8}px;
+      height: ${6 + Math.random()*8}px;
+      border-radius: ${Math.random()>.5?'50%':'0'};
+    `;
+    document.body.appendChild(d);
+    d.addEventListener('animationend', () => d.remove());
+  }
+}
+
+/* ════════════════════════════════════════════════════════
+   MODAL
+════════════════════════════════════════════════════════ */
+function closeModal() { document.getElementById('confirm-modal').classList.remove('open'); }
+
+/* ════════════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════════════ */
+function showMsg(id, text, type) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.className = `msg ${type}`;
+}
+
+/* ════════════════════════════════════════════════════════
+   AUTO-LOAD firebase-config.js if present
+════════════════════════════════════════════════════════ */
+(function autoLoad() {
+  // Try loading external config file (for GitHub Pages deployment)
+  const s = document.createElement('script');
+  s.src = './firebase-config.js';
+  s.onload = () => {
+    if (window.FIREBASE_CONFIG) {
+      initFirebase(window.FIREBASE_CONFIG).then(ok => {
+        if (ok) {
+          auth.onAuthStateChanged(user => {
+            if (user) {
+              onAuthChange(user);
+            } else {
+              showScreen('login-screen');
+            }
+          });
+        }
+      });
+    }
+  };
+  s.onerror = () => { /* no external config, show setup screen */ };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
